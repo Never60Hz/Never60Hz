@@ -1,0 +1,57 @@
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Name="Card" Margin="14" CornerRadius="16" Background="#111318" BorderBrush="#242833" BorderThickness="1">
+  <Border.LayoutTransform><ScaleTransform x:Name="Zoom" ScaleX="1" ScaleY="1"/></Border.LayoutTransform>
+  <Border.Effect><DropShadowEffect BlurRadius="26" ShadowDepth="3" Opacity="0.55" Color="#000000"/></Border.Effect>
+  <Grid>
+    <StackPanel>
+      <Border x:Name="TitleBar" Background="#1A1E27" CornerRadius="15,15,0,0" Padding="18,10,10,10" BorderBrush="#262B36" BorderThickness="0,0,0,1" Cursor="SizeAll">
+        <Grid Background="Transparent">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <ContentControl x:Name="Title" Focusable="False"/>
+              <Ellipse x:Name="TitleDot" Width="7" Height="7" Margin="7,2,0,0" VerticalAlignment="Center" Fill="#6B7280"/>
+            </StackPanel>
+            <TextBlock x:Name="Machine" FontSize="11" Foreground="#6B7385" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+          <Border x:Name="Pill" Grid.Column="1" CornerRadius="11" Padding="9,3,10,4" Margin="6,0,6,0" VerticalAlignment="Center" Background="#20242E">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="PillDot" Width="7" Height="7" Fill="#6B7280" VerticalAlignment="Center" Margin="0,1,6,0"/>
+              <TextBlock x:Name="PillText" Text="Starting" FontSize="11.5" FontWeight="SemiBold" Foreground="#9AA2B3"/>
+            </StackPanel>
+          </Border>
+          <StackPanel x:Name="Buttons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="BtnPin" Style="{DynamicResource IconBtn}"/>
+            <Button x:Name="BtnFade" Style="{DynamicResource IconBtn}"/>
+            <Button x:Name="BtnCompact" Style="{DynamicResource IconBtn}"/>
+            <Button x:Name="BtnList" Style="{DynamicResource IconBtn}" ToolTip="Show and hide"/>
+            <Button x:Name="BtnGear" Style="{DynamicResource IconBtn}" ToolTip="Settings"/>
+            <Button x:Name="BtnMin" Style="{DynamicResource IconBtn}" ToolTip="Minimize to the tray"/>
+            <Button x:Name="BtnClose" Style="{DynamicResource IconBtn}" ToolTip="Close"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <StackPanel x:Name="Body" Margin="18,12,14,14">
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <Border x:Name="RowsCard" Margin="0,0,4,0"><StackPanel x:Name="Rows"/></Border>
+        </ScrollViewer>
+        <Grid x:Name="FooterBar" Margin="4,8,18,0">
+          <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="FooterDot" Width="7" Height="7" Fill="#6B7280" VerticalAlignment="Center" Margin="0,1,6,0"/>
+            <TextBlock x:Name="Footer" FontSize="11" Foreground="#7D8699" Text="Starting"/>
+          </StackPanel>
+          <TextBlock x:Name="RateLink" HorizontalAlignment="Right" FontSize="11" Foreground="#7D8699" Cursor="Hand" ToolTip="How often the readings update"/>
+        </Grid>
+      </StackPanel>
+    </StackPanel>
+    <Thumb x:Name="Grip" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4" Cursor="SizeNWSE" ToolTip="Drag to resize (or Ctrl + mouse wheel)">
+      <Thumb.Template>
+        <ControlTemplate TargetType="Thumb">
+          <Grid Background="Transparent">
+            <Path Data="M 13,4 L 4,13 M 13,8 L 8,13 M 13,12 L 12,13" Stroke="#4A5163" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          </Grid>
+        </ControlTemplate>
+      </Thumb.Template>
+    </Thumb>
+  </Grid>
+</Border>

@@ -1,0 +1,17 @@
+This app is free software under the GNU General Public License, version 3 or later (GPL-3.0.txt).
+It comes with these parts made by others:
+
+PawnIO 2.2.0, driver and installer. Copyright (C) namazso. GPL-2.0-or-later with a special exception.
+  https://github.com/namazso/PawnIO and https://pawnio.eu
+  Licence: PawnIO-GPL-2.0.txt. Source: PawnIO-2.2.0-source.zip, both in this folder. The installer is passed on unmodified.
+PawnIO.Modules, inside LibreHardwareMonitorLib.dll. Copyright (C) namazso. LGPL-2.1 (LGPL-2.1.txt).
+  https://github.com/namazso/PawnIO.Modules
+LibreHardwareMonitorLib. MPL-2.0 (MPL-2.0.txt).
+  https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+RAMSPDToolkit, DiskInfoToolkit, BlackSharp.Core. Copyright Florian K. MPL-2.0 (MPL-2.0.txt).
+  https://github.com/Blacktempel
+HidSharp. Copyright James Bellinger. Apache-2.0 (Apache-2.0.txt).
+  https://software.seekye.com/hidsharp
+System.* libraries. Copyright .NET Foundation and contributors. MIT (MIT-dotnet.txt).
+  https://github.com/dotnet
+battery-reader.exe: see battery-reader-NOTICE.txt.

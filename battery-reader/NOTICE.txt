@@ -1,0 +1,49 @@
+battery-reader, part of Never60Hz
+License: GNU General Public License v3.0 or later (see LICENSE)
+
+BatteryHub (formerly Wireless Battery)
+  https://github.com/krisgfx9/Wireless-Device-Battery-Monitor
+  License: GPL-3.0-or-later. Copyright the BatteryHub contributors.
+  Commit 2c90c5c0b35dce82df7c3b0258453d1f63767e13 (2026-12-14)
+  Copied: src/upstream/ (the device readers and the HID layer) and tests/upstream/.
+    Changed files, each marked at its top: devices.h, drivers/logitech.cpp, drivers/razer_headset.cpp,
+    drivers/hyperx.cpp. The others are unmodified, except for include paths in the tests.
+  Adapted: src/bluetooth.cpp, src/winprops.cpp, src/json_read.h, tests/helpers.cpp.
+
+BatteryHub's readers build on these projects, credited in the source files:
+  HeadsetControl (GPL-3.0)      https://github.com/Sapd/HeadsetControl
+  OpenRazer (GPL-2.0-or-later)  https://github.com/openrazer/openrazer
+  Solaar (GPL-2.0-or-later)     https://github.com/pwr-Solaar/Solaar
+  G-Helper (GPL-3.0)            https://github.com/seerge/g-helper
+  rivalcfg (WTFPL)              https://github.com/flozz/rivalcfg
+  and the others named at the top of each file.
+
+The list of wired models (src/wired_ids.inc) holds product numbers and names taken from the device lists of
+OpenRazer, rivalcfg, libratbag (https://github.com/libratbag/libratbag), OpenRGB
+(https://gitlab.com/CalcProgrammer1/OpenRGB) and HeadsetControl. No code of OpenRGB or libratbag is used.
+
+HaloBattery (parts of the device drivers)
+  https://github.com/HeyOkay/HaloBattery
+  License: MIT
+  BatteryHub ported these of its drivers from HaloBattery's device providers:
+    src/drivers/steelseries_elite.cpp (providers/steelseries_elite.py)
+
+  Copyright (c) 2026 Halo Battery contributors
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

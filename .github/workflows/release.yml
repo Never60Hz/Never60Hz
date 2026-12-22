@@ -1,0 +1,57 @@
+# Builds the installer and puts it, with its SHA-256 checksum, in a DRAFT release. Nobody can see a draft until you publish it.
+# Runs only when started by hand: Actions > Release > Run workflow. Pushing code or a tag never starts it.
+name: Release
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the version and the GitHub page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' app/PCMonitor.csproj)
+          grep -qF "const string Repo = \"$GITHUB_REPOSITORY\";" app-shared/AppInfo.cs || { echo "::error::Repo in app-shared/AppInfo.cs must be $GITHUB_REPOSITORY, or people can't get updates"; exit 1; }
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qxF "v$version" <<< "$tags"; then echo "::error::There is already a release v$version. Raise <Version> in app/PCMonitor.csproj and sensors/Sensors.csproj first"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis g++-mingw-w64-x86-64 make
+
+      - name: Build
+        run: |
+          make -C battery-reader clean
+          rm -f battery-reader/bin/battery-reader.exe
+          make -C battery-reader -j4
+          dotnet build app/PCMonitor.csproj -c Release
+          cp battery-reader/bin/battery-reader.exe app/bin/Release/net48/
+          bash installer/build.sh app/bin/Release/net48 app/app.ico dist
+
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          value() { sed -n "s/.*const string $1 = \"\(.*\)\";.*/\1/p" app-shared/AppInfo.cs; }
+          name=$(value Name); id=$(value Id)
+          {
+            echo "Download **$id-Setup-$version.exe** below and run it. It also updates an older version, and your settings are kept."
+            echo
+            python3 installer/before_you_install.py "$name" "$GITHUB_REPOSITORY"
+            echo
+            echo "SHA-256: \`$(cut -d' ' -f1 "dist/$id-Setup-$version.exe.sha256")\`"
+          } > notes.md
+          gh release create "v$version" dist/* --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$name $version" --notes-file notes.md
