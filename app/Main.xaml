@@ -33,7 +33,7 @@
       </Border>
       <StackPanel x:Name="Body" Margin="18,12,14,14">
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-          <Border x:Name="RowsCard" Margin="0,0,4,0"><StackPanel x:Name="Rows"/></Border>
+          <Border x:Name="RowsCard" BorderBrush="{DynamicResource RowEdge}" Margin="0,0,4,0"><StackPanel x:Name="Rows"/></Border>
         </ScrollViewer>
         <Grid x:Name="FooterBar" Margin="4,8,18,0">
           <StackPanel Orientation="Horizontal">

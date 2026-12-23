@@ -10,6 +10,13 @@ BatteryHub (formerly Wireless Battery)
     drivers/hyperx.cpp. The others are unmodified, except for include paths in the tests.
   Adapted: src/bluetooth.cpp, src/winprops.cpp, src/json_read.h, tests/helpers.cpp.
 
+AirPodsDesktop
+  https://github.com/SpriteOvO/AirPodsDesktop
+  License: GPL-3.0-or-later. Copyright (C) 2021-2022 SpriteOvO.
+  Commit 8905c617fae64c8aca3b602e2c16985e84d47a1d
+  Adapted: src/airpods.cpp (layout of the AirPods broadcast, product numbers, signal limits).
+  Copied: tests/airpods/ (recorded broadcasts) and three recorded packets in tests/airpods_test.cpp.
+
 BatteryHub's readers build on these projects, credited in the source files:
   HeadsetControl (GPL-3.0)      https://github.com/Sapd/HeadsetControl
   OpenRazer (GPL-2.0-or-later)  https://github.com/openrazer/openrazer

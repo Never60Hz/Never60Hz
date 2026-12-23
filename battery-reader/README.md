@@ -15,9 +15,10 @@ Prints the connected mice and headsets with their battery level as JSON lines. N
 | `connection` | `wireless`, `bluetooth`, `wired` (only when confirmed), `unknown`. A device with a battery stays `wireless` while it charges on its cable. |
 | `status` | `ok`; `asleep` (last known level); `unsupported` (battery can't be read); `not_applicable` (wired) |
 | `percent`, `readAt` | null when no level is known. This also happens with `ok`: some headsets give no level while charging. |
+| `left`, `right`, `leftCharging`, `rightCharging` | only for AirPods with a level: each side, null when that side isn't known. `percent` is then the lower one, and `charging` means both are. |
 | `notes` | text for the copy button: receivers nobody answers behind, a brand that is still reading |
 
-- The first line comes within about 8 s. If a brand was still busy, a second line follows as soon as it is done.
+- The first line comes within about 8 s, or 13 s with AirPods connected. If a brand was still busy, a second line follows as soon as it is done.
 - **The parent must keep a stdin pipe open.** With no stdin the program ends at once.
 - Exit codes: 0 stdin closed or `--once` done, 1 stdout closed, 2 wrong arguments.
 - It starts no other program and loads system libraries from System32 only.
@@ -29,6 +30,20 @@ read by first switching their dongle into another mode or by sending a handshake
 have made headsets go mute. They are never contacted and show as `unsupported`: Razer BlackShark V2 Pro (2023, and
 Xbox), BlackShark V3, BlackShark V3 Pro (PC, Xbox, PlayStation), Barracuda X (2022), Barracuda Pro, Logitech G435.
 The list is `kUnreadable` in `src/judge.cpp`.
+
+## AirPods
+
+Windows has no battery level for AirPods, but they broadcast one over Bluetooth Low Energy, in steps of 10 %. While
+AirPods are connected to this PC, the program listens for that (`src/airpods_radio.cpp`). Listening is passive:
+nothing is sent, to the AirPods or anyone else, and it stops when they disconnect.
+
+A broadcast names the model but not the owner. `src/airpods.cpp` therefore takes the strongest sender of the model
+that is connected. If another pair of that model is less than 10 dB weaker and reports something else, the last sure
+level stays for up to 5 minutes and then there is none. Senders weaker than -80 dBm don't count. Two connected pairs
+of the same model have no level either. If the connected pair were silent, a stranger's pair of the same model close
+by could be shown instead.
+
+AirPods 1 to 5, AirPods Pro 1 to 3 and AirPods Max are known. Newer ones need their product number in `IsAirPods`.
 
 ## Limits
 
@@ -52,7 +67,7 @@ The build is repeatable: the same source and packages give the same file, byte f
 | `binutils-mingw-w64-x86-64` | 2.41.90.20240122-1ubuntu1+11.4 |
 | `mingw-w64-x86-64-dev`, `mingw-w64-common` | 11.0.1-3build1 |
 
-671,232 bytes, sha256 `6c98b8fe836a03b2e9e256c00bd4118bbd6c94d1fe45593ba366f1592355cc96`
+702,976 bytes, sha256 `cd4807be3117f06449f91a1cea9f41490b95d11847ca1c6ee0bb22dcd144d661`
 
 The Makefile names the `-win32` compiler on purpose. The `-posix` one, which plain `x86_64-w64-mingw32-g++` can also
 point to, links another threading library and gives a different file (694,272 bytes).

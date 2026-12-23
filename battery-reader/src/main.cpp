@@ -193,6 +193,19 @@ struct Poller {
         PollBluetooth(all);
         for (size_t i = before; i < all.out.size(); i++) {
             const DeviceStatus& s = all.out[i];
+            if (!s.batteries.empty()) {  // AirPods: a level for each side, or none (they do not go through the tracker)
+                Reading r;
+                r.key = s.key;
+                r.name = s.name;
+                r.headset = true;
+                r.conn = Conn::Bluetooth;
+                r.diagnostic = s.detail;
+                std::vector<std::pair<int, bool>> sides;
+                for (const auto& b : s.batteries) sides.push_back({ b.percent, b.charging });
+                SetPods(r, sides, time(nullptr) - (time_t)((GetTickCount64() - s.readTick) / 1000));
+                extra.push_back(r);
+                continue;
+            }
             if (!s.unsupported) { seen.push_back(ToSeen(s, {})); continue; }
             if (!s.connected) continue;  // paired but not here
             Reading r;

@@ -10,6 +10,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
@@ -113,6 +114,8 @@ namespace PCMonitor
             StateChanged += (s, e) => { if (WindowState == WindowState.Minimized) Hide(); };     // lives in the tray until opened again
             Closed += (s, e) => { timer.Stop(); saveTimer.Stop(); if (WindowState == WindowState.Normal) RememberPlace(); SettingsStore.Save(Settings); };
 
+            SourceInitialized += (s, e) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(WindowsChanged);
+
             Apply();
             timer.Start();
         }
@@ -126,6 +129,8 @@ namespace PCMonitor
         // Call after any change to the settings.
         public void Apply()
         {
+            Palette.Use(Settings.Theme);
+            ((DropShadowEffect)card.Effect).Opacity = Ui.Shadow(0.55);
             Topmost = P.OnTop;
             pin.Foreground = P.OnTop ? Ui.Status("green") : Ui.Hex("#8A93A6");
             pin.ToolTip = P.OnTop ? "Keeping on top (click to stop)" : "Keep on top";
@@ -142,6 +147,20 @@ namespace PCMonitor
             Refresh(true);
             LimitHeight();
             SaveSoon();
+        }
+
+        // Windows went from dark to light or back. It tells every window, also one that is hidden in the tray.
+        IntPtr WindowsChanged(IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled)
+        {
+            const int SettingChange = 0x1A;
+            if (message == SettingChange && Settings.Theme == Palette.Windows && l != IntPtr.Zero && Marshal.PtrToStringUni(l) == "ImmersiveColorSet")
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    bool was = Palette.IsLight;
+                    Palette.Use(Settings.Theme);
+                    if (Palette.IsLight != was) Apply();
+                }));
+            return IntPtr.Zero;
         }
 
         // Switching profiles brings its own view with it.
@@ -165,7 +184,8 @@ namespace PCMonitor
             machine.Visibility = compact || P.HidePcName ? Visibility.Collapsed : Visibility.Visible;
             pill.Visibility = big; titleDot.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
             footerBar.Visibility = big;
-            rowsCard.Padding = compact ? new Thickness(10, 6, 12, 6) : new Thickness(0);
+            rowsCard.Padding = compact ? new Thickness(9, 5, 11, 5) : new Thickness(0);
+            rowsCard.BorderThickness = new Thickness(compact ? 1 : 0);
             rowsCard.CornerRadius = new CornerRadius(10);
             rowsCard.Background = compact ? Ui.Hex("#181B22") : null;
             foreach (Button b in buttons.Children) { b.Width = compact ? 22 : 27; b.Height = compact ? 24 : 28; }
@@ -306,7 +326,14 @@ namespace PCMonitor
             v.Root.MouseLeave += (s, a) => pressed = false;
             v.Root.MouseLeftButtonUp += (s, a) => { if (pressed) ShowRowMenu(v.Row); pressed = false; };
             if (!compact) v.Link.MouseLeftButtonUp += (s, a) => { a.Handled = true; if (v.Row.Kind == RowKind.Net) ShowRates(v.Link, true); else OpenExpected(v.Row); };
+            if (!compact) v.WarnLink.MouseLeftButtonUp += (s, a) => { a.Handled = true; ConfirmPort(v.Row); };
             return v;
+        }
+
+        void ConfirmPort(Row r)
+        {
+            foreach (var k in Settings.Displays.Where(k => k.Key == r.Key)) k.MotherboardOk = true;
+            Apply();
         }
 
         void ShowSummary(List<Row> visible)
@@ -315,8 +342,8 @@ namespace PCMonitor
             string color = bad > 0 ? "red" : warn + ask > 0 ? "yellow" : "green";
             pillText.Text = bad > 0 ? bad + (bad == 1 ? " alert" : " alerts") : warn > 0 ? warn + (warn == 1 ? " warning" : " warnings") : ask > 0 ? ask + " to confirm" : "All good";
             pill.Background = Ui.Hex(color == "red" ? "#3A1A1C" : color == "yellow" ? "#3A3214" : "#163626");
-            pillText.Foreground = pillDot.Fill = Ui.Status(color);
-            if (!stale) { titleDot.Fill = Ui.Status(color); RowView.Tip(titleDot, pillText.Text); }
+            pillText.Foreground = Ui.Status(color); pillDot.Fill = Ui.Dot(color);
+            if (!stale) { titleDot.Fill = Ui.Dot(color); RowView.Tip(titleDot, pillText.Text); }
         }
 
         // Green while readings arrive, red when they stop.
@@ -325,11 +352,11 @@ namespace PCMonitor
             double age = (DateTime.UtcNow - (snap == null ? started : snap.Time)).TotalSeconds;
             bool old = age > Math.Max(SmallestStale, 3 * P.PollSeconds) + (snap == null ? 20 : 0);
             footer.Text = old ? "Not updating" : snap == null ? "Starting" : "Updating";
-            footerDot.Fill = Ui.Status(old ? "red" : snap == null ? "grey" : "green");
-            if (old) { titleDot.Fill = Ui.Status("red"); RowView.Tip(titleDot, "Not updating"); }
+            footerDot.Fill = Ui.Dot(old ? "red" : snap == null ? "grey" : "green");
+            if (old) { titleDot.Fill = Ui.Dot("red"); RowView.Tip(titleDot, "Not updating"); }
             else if (stale) shown = null;    // came back: redraw everything
             stale = old;
-            StatusColor = old || snap == null ? "grey" : RowBuilder.TrayColor(snap, source.Net, P);
+            StatusColor = old || snap == null ? "grey" : RowBuilder.TrayColor(snap, source.Net, Settings);
             if (StatusChanged != null) StatusChanged();
         }
 
@@ -365,10 +392,12 @@ namespace PCMonitor
         {
             var items = new List<Ui.Item> { new Ui.Item { Title = true, Text = r.Name } };
             Action<string, Action> add = (t, a) => items.Add(new Ui.Item { Text = t, Do = a });
+            if (r.Warning != null) add("Confirm motherboard port", () => ConfirmPort(r));
             if (r.Kind == RowKind.Display && shown.Displays.Any(d => d.Key == r.Key && d.Active)) add(r.Pulse ? "Confirm settings\u2026" : "Expected settings\u2026", () => OpenExpected(r));
             if (r.Kind == RowKind.Ram) add(r.Pulse ? "Confirm speed\u2026" : "Expected speed\u2026", () => OpenExpected(r));
             if (r.Kind == RowKind.Chip && shown.Chips.Any(c => c.Key == r.Key)) add("Temperature limits\u2026", () => new LimitsDialog(this, shown.Chips.First(c => c.Key == r.Key), r.Name).ShowDialog());
             if (r.Kind == RowKind.Chip && r.Subtitle.StartsWith("Processor") && source.Sensors == SensorState.Off) add("Turn on temperatures\u2026", TurnOnTemperatures);
+            if (r.Kind == RowKind.Fan && shown.Fans.Count == 0 && source.Sensors == SensorState.Off) add("Turn on temperatures and case fans\u2026", TurnOnTemperatures);
             if (r.Kind == RowKind.Ram) add("Usage limits\u2026", () => new PairDialog(this, false).ShowDialog());
             if (r.Kind == RowKind.Device && !r.Wired) add("Battery limits\u2026", () => new PairDialog(this, true).ShowDialog());
             if (r.Kind == RowKind.Net) add("Update speed every " + Num(P.NetSeconds) + " s\u2026", () => ShowRates(null, true));
@@ -400,7 +429,7 @@ namespace PCMonitor
                 panel.Children.Add(Ui.Toggle((r.Kind == RowKind.Chip ? r.Short : r.Name) + (r.Wired ? " (wired)" : ""), null, P.IsShown(r), on => { P.Show(row, on); Apply(); }));
             }
             if (group != null) panel.Children.Add(ListLine());
-            panel.Children.Add(Ui.Toggle(P.ShowFans && all.All(r => r.Kind != RowKind.Fan) ? "Fans (none found)" : "Fans", null, P.ShowFans, on => { P.ShowFans = on; Apply(); }));
+            panel.Children.Add(Ui.Toggle("Fans", null, P.ShowFans, on => { P.ShowFans = on; Apply(); }));
             var view = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Screens.WorkArea(this).Height / P.Scale - 60 };
             var popup = Ui.Panel(view, list, PlacementMode.Bottom, P.Scale);
             popup.Closed += (s, e) => listClosedAt = DateTime.UtcNow;

@@ -41,13 +41,21 @@ Var Note
 !define MUI_ICON "${STAGE}/../app.ico"
 !define MUI_UNICON "${STAGE}/../app.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "side/100.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "side/header-100.bmp"
+!define MUI_CUSTOMFUNCTION_GUIINIT Pictures
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.Pictures
 !define MUI_ABORTWARNING
+!define MUI_WELCOMEPAGE_TITLE "Welcome to ${NAME}"
+!define MUI_WELCOMEPAGE_TEXT "You paid for a fast monitor. ${NAME} makes sure you're getting it.$\r$\n$\r$\nIf Windows or a game puts your monitor back to 60 Hz, you'll see it right away.$\r$\n$\r$\nAnd while it's there, you can check your CPU and GPU temps, fan speeds, RAM, internet up and down speeds, and wireless mouse and headset batteries."
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeBold
+!insertmacro MUI_PAGE_WELCOME
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "This is free, open-source software. Click Next to continue."
 !define MUI_LICENSEPAGE_BUTTON "&Next >"
 !insertmacro MUI_PAGE_LICENSE "${STAGE}/licenses/GPL-3.0.txt"
 Page custom OptionsPage OptionsLeave
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SidePicture
 !define MUI_FINISHPAGE_TEXT "$Note"
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN
@@ -57,6 +65,9 @@ Page custom OptionsPage OptionsLeave
 
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_COMPONENTSPAGE_TEXT_TOP "The PawnIO driver stays if you have it, because other programs may use it. To remove it, look for PawnIO in Windows Settings > Apps."
+!define MUI_COMPONENTSPAGE_TEXT_COMPLIST "Choose what to remove:"
+!define MUI_PAGE_HEADER_TEXT "Uninstall ${NAME}"
+!define MUI_PAGE_HEADER_SUBTEXT "Choose whether to delete your settings too."
 !insertmacro MUI_UNPAGE_COMPONENTS
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
@@ -268,7 +279,7 @@ Function OptionsPage
     EnableWindow $DriverBox 0
     ${NSD_CreateLabel} 12u 48u -12u 42u "The driver, PawnIO, is already on this PC. ${NAME} asks for permission to use it each time you open the app."
   ${Else}
-    ${NSD_CreateLabel} 12u 48u -12u 64u "It adds processor temperature, RAM temperature and case fan speeds, with a warning color if the processor runs too hot or a fan stops. Everything else works without it.$\r$\n$\r$\nPawnIO is free, signed and made by namazso (pawnio.eu). Its own installer opens, so you can see it being added."
+    ${NSD_CreateLabel} 12u 48u -12u 64u "It adds CPU temperature, RAM temperature and case fan speeds, with a warning color if the CPU runs too hot or a fan stops. Everything else works without it.$\r$\n$\r$\nPawnIO is free, signed and made by namazso (pawnio.eu). Its own installer opens, so you can see it being added."
   ${EndIf}
   Pop $0
   nsDialogs::Show
@@ -279,20 +290,61 @@ Function OptionsLeave
   ${NSD_GetState} $DriverBox $Driver
 FunctionEnd
 
-; Swaps in the side picture drawn for this display scale, so that Windows doesn't enlarge the small one.
-Function SidePicture
+; Puts the bold line under the welcome text. That text is one label with one font, so the bold line is a second label.
+; Fonts differ between PCs, so this measures how far the text reaches.
+Function WelcomeBold
+  System::Call '*(i, i, i, i) p .r1'
+  System::Call 'user32::GetClientRect(p $mui.WelcomePage.Text, p r1)'
+  System::Call '*$1(i, i, i .r2, i)'
+  System::Call 'user32::GetDC(p $mui.WelcomePage.Text) p .r3'
+  SendMessage $mui.WelcomePage.Text ${WM_GETFONT} 0 0 $4
+  System::Call 'gdi32::SelectObject(p r3, p r4) p .r5'
+  ; DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX: $6 is the height of the text, $7 that of a blank line.
+  System::Call 'user32::DrawTextW(p r3, w " ", i -1, p r1, i 0xC10) i .r7'
+  System::Call '*$1(i 0, i 0, i r2, i 0)'
+  System::Call 'user32::GetWindowTextW(p $mui.WelcomePage.Text, w .r8, i ${NSIS_MAX_STRLEN})'
+  System::Call 'user32::DrawTextW(p r3, w r8, i -1, p r1, i 0xC10) i .r6'
+  System::Call 'gdi32::SelectObject(p r3, p r5)'
+  System::Call 'user32::ReleaseDC(p $mui.WelcomePage.Text, p r3)'
+  ; Where the text starts inside the page.
+  System::Call '*$1(i 0, i 0, i 0, i 0)'
+  System::Call 'user32::MapWindowPoints(p $mui.WelcomePage.Text, p $mui.WelcomePage, p r1, i 1)'
+  System::Call '*$1(i .r3, i .r4, i, i)'
+  System::Free $1
+  System::Call 'user32::SetWindowPos(p $mui.WelcomePage.Text, p 0, i 0, i 0, i r2, i r6, i 0x16)'
+  IntOp $4 $4 + $6
+  IntOp $4 $4 + $7
+  IntOp $7 $7 * 4
+  ${NSD_CreateLabel} $3 $4 $2 $7 "It only shows readings. It never changes your PC's settings."
+  Pop $0
+  SetCtlColors $0 "" "${MUI_BGCOLOR}"
+  CreateFont $1 "$(^Font)" "$(^FontSize)" 700
+  SendMessage $0 ${WM_SETFONT} $1 1
+FunctionEnd
+
+; Swaps in the pictures drawn for this display scale, so that Windows doesn't enlarge the small ones.
+!macro UsePictures SCALE
+  File "/oname=$PLUGINSDIR\modern-wizard.bmp" "side/${SCALE}.bmp"
+  File "/oname=$PLUGINSDIR\modern-header.bmp" "side/header-${SCALE}.bmp"
+  SetBrandingImage /IMGID=1046 /RESIZETOFIT "$PLUGINSDIR\modern-header.bmp"
+!macroend
+!macro Pictures UN
+Function ${UN}Pictures
   System::Call 'user32::GetDpiForSystem() i .r0'
   ${If} $0 == "error"
     Return
   ${EndIf}
   ${If} $0 > 144
-    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "side/200.bmp"
+    !insertmacro UsePictures 200
   ${ElseIf} $0 > 120
-    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "side/150.bmp"
+    !insertmacro UsePictures 150
   ${ElseIf} $0 > 96
-    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "side/125.bmp"
+    !insertmacro UsePictures 125
   ${EndIf}
 FunctionEnd
+!macroend
+!insertmacro Pictures ""
+!insertmacro Pictures "un."
 
 ; Through Explorer, so that the app doesn't inherit admin rights from the installer.
 Function OpenApp

@@ -48,7 +48,9 @@ jobs:
           value() { sed -n "s/.*const string $1 = \"\(.*\)\";.*/\1/p" app-shared/AppInfo.cs; }
           name=$(value Name); id=$(value Id)
           {
-            echo "Download **$id-Setup-$version.exe** below and run it. It also updates an older version, and your settings are kept."
+            echo "## [Download $id-Setup-$version.exe](https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$id-Setup-$version.exe)"
+            echo
+            echo "Already have $name? Run it over your old version. Your settings are kept."
             echo
             python3 installer/before_you_install.py "$name" "$GITHUB_REPOSITORY"
             echo

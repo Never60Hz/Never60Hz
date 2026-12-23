@@ -1,10 +1,11 @@
-// Shared look: colors, small menus, and the dark window that every dialog uses.
+// Shared look: colors, small menus, and the window that every dialog uses.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -23,17 +24,43 @@ namespace PCMonitor
         static readonly Dictionary<string, Brush> cache = new Dictionary<string, Brush>();
         public static readonly FontFamily Font = new FontFamily("Segoe UI Variable Text, Segoe UI");
 
+        // Takes the dark color and gives the one for the theme in use. See Palette.cs.
         public static Brush Hex(string hex)
         {
             Brush b;
+            hex = Palette.Pick(hex);
             if (!cache.TryGetValue(hex, out b)) { b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); cache[hex] = b; }
             return b;
         }
+
+        // The colors of Status for small dots, which can be brighter than text on white.
+        public static Brush Dot(string color)
+        {
+            return Hex(color == "green" ? "DotGreen" : color == "yellow" ? "DotYellow" : color == "orange" ? "DotOrange" : color == "red" ? "DotRed" : "#6B7280");
+        }
+
+        // Like setting it to Hex, but it also follows when the theme changes while it is on screen.
+        public static void Paint(FrameworkElement e, DependencyProperty what, string hex)
+        {
+            if (Palette.Knows(hex)) e.SetResourceReference(what, hex); else e.SetValue(what, Hex(hex));
+        }
+
+        public static double Shadow(double dark) { return Palette.IsLight ? dark * 0.55 : dark; }
 
         public static Brush Status(string color)
         {
             return Hex(color == "green" ? "#34D399" : color == "yellow" ? "#FACC15" : color == "orange" ? "#FB923C" : color == "red" ? "#F87171" : "#6B7280");
         }
+
+        // The light next to each row is more vivid than the same color in text. White: for light mode.
+        public static Brush Light(string color, bool white)
+        {
+            if (white) return Hex(color == "green" ? "#00B56A" : color == "yellow" ? "#EBA400" : color == "orange" ? "#FA6400" : color == "red" ? "#EB1F2D" : "#858E9E");
+            return Hex(color == "green" ? "#14EC92" : color == "yellow" ? "#FFD60A" : color == "orange" ? "#FF8A1C" : color == "red" ? "#FF4F55" : "#7B8393");
+        }
+
+        // How strong the ring around that light is.
+        public static double LightRing(bool white) { return white ? 0.32 : 0.42; }
 
         public static string Text(string resource)
         {
@@ -41,7 +68,13 @@ namespace PCMonitor
             using (var r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd();
         }
 
-        public static T Load<T>(string resource) where T : class { return (T)XamlReader.Parse(Text(resource)); }
+        public static T Load<T>(string resource) where T : class { return (T)XamlReader.Parse(Themed(Text(resource))); }
+
+        // The colors in the XAML files follow the theme too.
+        static string Themed(string xaml)
+        {
+            return Regex.Replace(xaml, "\"(#[0-9A-F]{6,8})\"", m => Palette.Knows(m.Groups[1].Value) ? "\"{DynamicResource " + m.Groups[1].Value + "}\"" : m.Value);
+        }
 
         // The picture is never stretched: the nearest of the sizes in app.ico is shown pixel for pixel at this screen scaling and zoom.
         public static void SizeLogo(StackPanel logo, double size, double zoom)
@@ -73,7 +106,9 @@ namespace PCMonitor
 
         public static TextBlock Label(string text, double size = 12.5, string color = "#DDE1E8")
         {
-            return new TextBlock { Text = text, FontSize = size, Foreground = Hex(color), TextWrapping = TextWrapping.Wrap };
+            var t = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap };
+            Paint(t, TextBlock.ForegroundProperty, color);
+            return t;
         }
 
         public static TextBlock Heading(string text) { var t = Label(text, 11.5, "#7D8699"); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0, 14, 0, 7); return t; }
@@ -141,7 +176,7 @@ namespace PCMonitor
             var card = new Border
             {
                 Background = Hex("#1A1E27"), BorderBrush = Hex("#2C313D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(4), Margin = new Thickness(6, 4, 10, 10),
-                Child = content, LayoutTransform = new ScaleTransform(scale, scale), Effect = new DropShadowEffect { BlurRadius = 14, ShadowDepth = 2, Opacity = 0.5 }
+                Child = content, LayoutTransform = new ScaleTransform(scale, scale), Effect = new DropShadowEffect { BlurRadius = 14, ShadowDepth = 2, Opacity = Shadow(0.5) }
             };
             TextElement.SetFontFamily(card, Font);
             TextOptions.SetTextFormattingMode(card, TextFormattingMode.Display);
@@ -184,7 +219,7 @@ namespace PCMonitor
         }
     }
 
-    // A small dark window with a title bar, in the same style as the main one.
+    // A small window with a title bar, in the same style as the main one.
     public class DarkWindow : Window
     {
         protected readonly StackPanel Body = new StackPanel { Margin = new Thickness(18, 6, 18, 18) };
@@ -200,13 +235,16 @@ namespace PCMonitor
 
             var close = Ui.Button(null, "IconBtn", Close); close.Content = Ui.Res("IconClose"); close.HorizontalAlignment = HorizontalAlignment.Right;
             var name = Ui.Label(title, 14, "#F2F4F8"); name.FontWeight = FontWeights.SemiBold; name.VerticalAlignment = VerticalAlignment.Center; name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis; name.Margin = new Thickness(0, 0, 34, 0);
-            var bar = new Border { Background = Ui.Hex("#1A1E27"), CornerRadius = new CornerRadius(13, 13, 0, 0), Padding = new Thickness(18, 7, 8, 7), BorderBrush = Ui.Hex("#262B36"), BorderThickness = new Thickness(0, 0, 0, 1), Cursor = Cursors.SizeAll, Child = new Grid { Children = { name, close } } };
+            var bar = new Border { CornerRadius = new CornerRadius(13, 13, 0, 0), Padding = new Thickness(18, 7, 8, 7), BorderThickness = new Thickness(0, 0, 0, 1), Cursor = Cursors.SizeAll, Child = new Grid { Children = { name, close } } };
+            Ui.Paint(bar, Border.BackgroundProperty, "#1A1E27"); Ui.Paint(bar, Border.BorderBrushProperty, "#262B36");
             bar.MouseLeftButtonDown += (s, e) => { try { DragMove(); } catch { } };
-            Content = new Border
+            var card = new Border
             {
-                Width = width, Margin = new Thickness(14), CornerRadius = new CornerRadius(14), Background = Ui.Hex("#111318"), BorderBrush = Ui.Hex("#2C313D"), BorderThickness = new Thickness(1),
-                Effect = new DropShadowEffect { BlurRadius = 26, ShadowDepth = 3, Opacity = 0.55 }, Child = new StackPanel { Children = { bar, Body, Foot } }
+                Width = width, Margin = new Thickness(14), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
+                Effect = new DropShadowEffect { BlurRadius = 26, ShadowDepth = 3, Opacity = Ui.Shadow(0.55) }, Child = new StackPanel { Children = { bar, Body, Foot } }
             };
+            Ui.Paint(card, Border.BackgroundProperty, "#111318"); Ui.Paint(card, Border.BorderBrushProperty, "#2C313D");
+            Content = card;
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
             Loaded += (s, e) => PlaceNextTo(owner);
         }

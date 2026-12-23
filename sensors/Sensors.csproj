@@ -9,7 +9,7 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <AssemblyName>Never60HzSensors</AssemblyName>
     <RootNamespace>PCMonitor.Sensors</RootNamespace>
-    <Version>1.0</Version>
+    <Version>1.1</Version>
     <Product>Never60Hz</Product>
     <AssemblyTitle>Never60Hz temperature reader</AssemblyTitle>
     <Copyright>GPL-3.0-or-later</Copyright>

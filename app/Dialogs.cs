@@ -77,7 +77,7 @@ namespace PCMonitor
             var g = new Grid { Margin = new Thickness(0, 0, 0, 7) };
             g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
             var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            left.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = Ui.Status(color), Margin = new Thickness(0, 1, 9, 0), VerticalAlignment = VerticalAlignment.Center });
+            left.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Fill = Ui.Dot(color), Margin = new Thickness(0, 1, 9, 0), VerticalAlignment = VerticalAlignment.Center });
             left.Children.Add(Ui.Label(text));
             var u = Ui.Label(unit, 12, "#7D8699"); u.VerticalAlignment = VerticalAlignment.Center; u.Margin = new Thickness(7, 0, 0, 0);
             Grid.SetColumn(field, 1); Grid.SetColumn(u, 2);

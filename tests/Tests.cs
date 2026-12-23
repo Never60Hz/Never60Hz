@@ -28,7 +28,7 @@ static class Tests
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "read") return Read();
-        Sensors(); Displays(); Chips(); Fans(); Ram(); Net(); Hotkeys(); Devices(); Tray(); Lists(); Saving(); Other();
+        Sensors(); Displays(); WrongPort(); Chips(); Fans(); Ram(); Net(); Hotkeys(); Devices(); Tray(); Lists(); Saving(); Theme(); Other();
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed;
     }
@@ -54,6 +54,42 @@ static class Tests
         Is("moved port keeps one entry", s.Displays.Count, 1); Is("moved port keeps target", s.Current.Monitor(@"\\?\DISPLAY#ABC1234#5&2#{x}").TargetHz, 120.0);
         s.Remember(new[] { new DisplayReading { Key = @"\\?\DISPLAY#ABC1234#5&2#{x}", Name = "Example" }, new DisplayReading { Key = @"\\?\DISPLAY#ABC1234#5&3#{x}", Name = "Example" } });
         Is("twin monitor is its own entry", s.Displays.Count, 2);
+    }
+
+    // One monitor on a PC with these graphics chips: "i" is built into the processor, "c" and "d" are cards.
+    static bool? Port(string on, string chips, bool desktop = true, string connector = "HDMI", params DisplayReading[] others)
+    {
+        var d = D("a", 60, 60); d.Adapter = on; d.Connector = connector;
+        Ports.Mark(new[] { d }.Concat(others).ToList(), chips.Select(c => new Adapter { Id = c.ToString(), Integrated = c == 'i' }).ToList(), desktop);
+        return d.Motherboard;
+    }
+
+    static void WrongPort()
+    {
+        Is("motherboard with a card", Port("i", "ic"), true); Is("on the card", Port("c", "ic"), false); Is("two cards", Port("d", "cd"), false);
+        Is("no card", Port("i", "i"), null); Is("card without built-in graphics", Port("c", "c"), false); Is("laptop", Port("i", "ic", false), null);
+        Is("unknown adapter, such as a USB dock", Port("x", "ic"), null); Is("nothing read", Port("i", ""), null); Is("wireless display", Port("i", "ic", true, "Wireless"), null);
+        Is("PC with its own screen", Port("i", "ic", true, "HDMI", new DisplayReading { Key = "own", Connector = "Built in", Adapter = "i" }), null);
+        Is("tower", Ports.IsDesktop(new[] { 7 }, 1), true); Is("tower, type unknown", Ports.IsDesktop(new[] { 3 }, 0), true); Is("laptop case", Ports.IsDesktop(new[] { 10 }, 2), false); Is("desktop case, mobile type", Ports.IsDesktop(new[] { 3 }, 2), false);
+        Is("all-in-one", Ports.IsDesktop(new[] { 13 }, 1), false); Is("mini PC", Ports.IsDesktop(new[] { 35 }, 1), false); Is("case unknown", Ports.IsDesktop(new[] { 2 }, 1), false); Is("no case listed", Ports.IsDesktop(new int[0], 1), false);
+
+        const string board = @"\\?\DISPLAY#ABC1234#5&1#{x}", card = @"\\?\DISPLAY#ABC1234#5&2#{x}";
+        var s = S(); var p = s.Current; var d = D(board, 60, 60); var snap = Snap(d); d.Motherboard = true; s.Remember(snap.Displays);
+        var r = One(snap, s, board); Is("port warning", r.Warning, "Plugged into motherboard, NOT A GRAPHICS CARD"); Is("port yellow", r.Color, "yellow"); Is("one question at a time", r.Pulse || r.Link != null, false);
+        Is("port tray", RowBuilder.TrayColor(snap, null, s), "yellow"); p.Hidden.Add(board); Is("port tray hidden", RowBuilder.TrayColor(snap, null, s), "green"); p.Hidden.Clear();
+        d.MaxHz = 165; p.Monitor(board).Confirmed = true; r = One(snap, s, board); Is("low refresh stays red", r.Color, "red"); Is("low refresh keeps the warning", r.Warning != null, true);
+        Is("a worse tray status wins", RowBuilder.TrayColor(snap, null, s), RowBuilder.TrayColor(snap, null, p)); d.MaxHz = 60;
+        p.Monitor(board).InfoOnly = true; Is("info only still warns", One(snap, s, board).Color, "yellow"); p.Monitor(board).InfoOnly = false;
+        d.Active = false; Is("switched off does not warn", One(snap, s, board).Warning, null); d.Active = true;
+
+        s.Displays[0].MotherboardOk = true; Is("confirmed", One(snap, s, board).Warning, null); Is("confirmed green", One(snap, s, board).Color, "green"); Is("confirmed tray", RowBuilder.TrayColor(snap, null, s), "green");
+        var js = new JavaScriptSerializer(); s = js.Deserialize<Settings>(js.Serialize(s)); s.Repair(); s.Remember(snap.Displays); Is("confirm is saved", One(snap, s, board).Warning, null);
+        s.Profiles.Add(new Profile { Name = "Other" }); s.Active = "Other"; Is("confirm holds in every profile", One(snap, s, board).Warning, null);
+        d.Motherboard = null; s.Remember(snap.Displays); d.Motherboard = true; Is("an unsure reading keeps the confirm", One(snap, s, board).Warning, null);
+        d.Key = card; d.Motherboard = false; Is("move is saved", s.Remember(snap.Displays), true); Is("moved to the card", One(snap, s, card).Warning, null);
+        d.Key = board; d.Motherboard = true; s.Remember(snap.Displays); Is("asks again after moving back", One(snap, s, board).Warning != null, true);
+        d = D("b", 60, 60); d.Motherboard = true; snap.Displays.Add(d); s.Displays[0].MotherboardOk = true; s.Remember(snap.Displays);
+        Is("confirm is for one monitor", One(snap, s, "b").Warning != null && One(snap, s, board).Warning == null, true);
     }
 
     static void Sensors()
@@ -92,6 +128,14 @@ static class Tests
         Is("stopped while cool", One(snap, s, "gf").Color, "grey"); snap.Chips[0].Temp = 75; Is("stopped while warm", One(snap, s, "gf").Color, "red");
         Is("fans hidden at first", RowBuilder.Visible(Rows(snap, s), s.Current).Any(r => r.Kind == RowKind.Fan), false);
         s.Current.ShowFans = true; Is("fans shown", RowBuilder.Visible(Rows(snap, s), s.Current).Any(r => r.Kind == RowKind.Fan), true);
+        Is("no stand-in next to real fans", Rows(snap, s).Any(r => r.Key == "fans"), false);
+        s = S(); snap = Snap(D("a", 60, 60)); snap.Sensors = SensorState.On;
+        Is("no fans, switched off", Rows(snap, s).Any(r => r.Kind == RowKind.Fan), false);
+        s.Current.ShowFans = true; Is("no fans", One(snap, s, "fans").Value, "Unsupported"); Is("no fans is grey", One(snap, s, "fans").Color, "grey"); Is("no fans row is visible", RowBuilder.Visible(Rows(snap, s), s.Current).Any(r => r.Key == "fans"), true);
+        snap.Sensors = SensorState.Unavailable; Is("fans without driver", One(snap, s, "fans").Value, "Needs driver");
+        snap.Sensors = SensorState.Off; Is("fans without permission", One(snap, s, "fans").Value, "Needs permission");
+        snap.Sensors = SensorState.Starting; Is("fans not read yet", One(snap, s, "fans").Value, "Checking");
+        s.Current.Show(One(snap, s, "fans"), false); Is("hiding it switches fans off", s.Current.ShowFans, false);
     }
 
     static void Ram()
@@ -153,18 +197,29 @@ static class Tests
         Is("wired hidden", RowBuilder.Visible(rows, s.Current).Any(r => r.Key == "device:w"), false);
         var wired = rows.First(r => r.Key == "device:w"); s.Current.Show(wired, true); Is("wired shown", s.Current.IsShown(wired), true); s.Current.Show(wired, false); Is("wired hidden again", s.Current.IsShown(wired), false);
         Is("charging without level", rows.First(r => r.Key == "device:h").Value, "Charging");
+
+        Func<string, Row> pods = levels => Rows(Snap(), S(), null, BatteryClient.Parse("{\"v\":1,\"devices\":[{\"key\":\"a\",\"name\":\"Example AirPods\",\"kind\":\"headset\",\"connection\":\"bluetooth\",\"status\":\"ok\"," + levels + "}],\"notes\":[]}").ToArray())[0];
+        var a = pods("\"percent\":30,\"charging\":false,\"left\":90,\"leftCharging\":false,\"right\":30,\"rightCharging\":false");
+        Is("airpods", a.Value, "L 90% \u00b7 R 30%"); Is("airpods compact", a.CompactValue, "L 90%  R 30%"); Is("airpods lowest color", a.Color, "yellow"); Is("airpods detail", a.Detail, "battery");
+        a = pods("\"percent\":10,\"charging\":false,\"left\":90,\"leftCharging\":false,\"right\":10,\"rightCharging\":true");
+        Is("airpods one charging", a.Color + " " + a.Detail, "green right charging");
+        a = pods("\"percent\":0,\"charging\":false,\"left\":null,\"leftCharging\":false,\"right\":0,\"rightCharging\":false");
+        Is("airpods one side", a.Value, "L N/A \u00b7 R 0%"); Is("airpods empty", a.Color, "red");
+        a = pods("\"percent\":20,\"charging\":true,\"left\":20,\"leftCharging\":true,\"right\":20,\"rightCharging\":true"); Is("airpods charging", a.Color + " " + a.Detail, "green charging");
+        a = pods("\"percent\":null,\"charging\":false"); Is("airpods unknown", a.Value + " " + a.Color, "N/A grey");
     }
 
     static void Tray()
     {
         var s = S(); var p = s.Current; var snap = Snap(D("a", 165, 165), D("b", 60, 60)); var net = new NetReading { Connected = true };
         Is("tray fine", RowBuilder.TrayColor(snap, net, p), "green");
-        snap.Displays[0].Hz = 60; Is("tray low refresh", RowBuilder.TrayColor(snap, net, p), "red");
+        snap.Displays[0].Hz = 60; Is("tray low refresh", RowBuilder.TrayColor(snap, net, p), "yellow");
         p.Monitor("a").TargetHz = 60; Is("tray at chosen 60", RowBuilder.TrayColor(snap, net, p), "green");
         p.Monitor("a").TargetHz = 0; p.Monitor("a").InfoOnly = true; Is("tray info only", RowBuilder.TrayColor(snap, net, p), "green");
         p.Monitor("a").InfoOnly = false; snap.Displays[0].Active = false; Is("tray switched off", RowBuilder.TrayColor(snap, net, p), "green");
-        net.Offline = true; Is("tray offline", RowBuilder.TrayColor(snap, net, p), "red"); net.Offline = false;
-        snap.Chips.Add(Gpu(80)); Is("tray hot but not red", RowBuilder.TrayColor(snap, net, p), "green"); snap.Chips[0].Temp = 85; Is("tray too hot", RowBuilder.TrayColor(snap, net, p), "red");
+        net.Offline = true; Is("tray offline", RowBuilder.TrayColor(snap, net, p), "yellow"); net.Offline = false;
+        snap.Chips.Add(Gpu(80)); Is("tray hot but not red", RowBuilder.TrayColor(snap, net, p), "green"); snap.Chips[0].Temp = 85; Is("tray too hot", RowBuilder.TrayColor(snap, net, p), "flashing");
+        net.Offline = true; Is("tray too hot and offline", RowBuilder.TrayColor(snap, net, p), "flashing"); p.Hidden.Add(snap.Chips[0].Key); Is("tray hidden hot chip", RowBuilder.TrayColor(snap, net, p), "yellow"); p.Hidden.Clear(); net.Offline = false;
         snap.Chips.Clear(); snap.Ram = new RamReading { UsedGb = 31, TotalGb = 32 }; Is("tray ignores full ram", RowBuilder.TrayColor(snap, net, p), "green");
         Is("tray no network ever", RowBuilder.TrayColor(snap, null, p), "green");
     }
@@ -188,10 +243,45 @@ static class Tests
         Is("repair scale", bad.Current.Scale, 1.0); Is("repair poll", bad.Current.PollSeconds, 2.5); Is("repair active", bad.Active, "Default");
     }
 
+    static void Theme()
+    {
+        Is("dark at first", S().Theme, "Dark"); var s = S(); s.Theme = "Windows"; var js = new JavaScriptSerializer(); var t = js.Deserialize<Settings>(js.Serialize(s)); t.Repair(); Is("theme saved", t.Theme, "Windows");
+        t = js.Deserialize<Settings>("{\"Theme\":\"pink\"}"); t.Repair(); Is("unknown theme", t.Theme, "Dark"); t = js.Deserialize<Settings>("{\"Theme\":null}"); t.Repair(); Is("no theme", t.Theme, "Dark");
+        t = js.Deserialize<Settings>("{\"Version\":3,\"Profiles\":[{\"Name\":\"Default\"}]}"); t.Repair(); Is("1.0 settings stay dark", t.Theme, "Dark");
+        Is("dark ignores Windows", Palette.WantsLight("Dark", true), false); Is("light ignores Windows", Palette.WantsLight("Light", false), true);
+        Is("matches light Windows", Palette.WantsLight("Windows", true), true); Is("matches dark Windows", Palette.WantsLight("Windows", false), false);
+        // Every color in the XAML has a light partner. White on a green switch and the black shadow stay.
+        foreach (var file in new[] { "Theme.xaml", "Main.xaml", "Logo.xaml", "RowFull.xaml", "RowMini.xaml" })
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Ui.Text(file), "#[0-9A-Fa-f]{6,8}"))
+                if (m.Value != "#FFFFFF" && m.Value != "#000000") Is(m.Value + " in " + file + " has a light color", Palette.Knows(m.Value), true);
+        foreach (var theme in new[] { "Dark", "Light" })
+        {
+            Palette.Use(theme);
+            foreach (var ground in new[] { "#181B22", "#111318", "#1A1E27" })
+                foreach (var text in new[] { "#EEF1F6", "#C9CED8", "#AEB5C4", "#9AA2B3", "#7D8699", "#34D399", "#FACC15", "#FB923C", "#F87171" })
+                    Is(theme + " " + text + " readable on " + ground, Contrast(text, ground) >= 4.5, true);
+            foreach (var pair in new[] { "#34D399 #163626", "#FACC15 #3A3214", "#F87171 #3A1A1C", "#0C1F17 #34D399", "#DDE1E8 #272C38" })
+                Is(theme + " " + pair + " readable", Contrast(pair.Split(' ')[0], pair.Split(' ')[1]) >= 4.5, true);
+        }
+        Palette.Use("Dark"); Is("back to dark", Palette.Pick("#111318"), "#111318");
+    }
+
+    static double Contrast(string a, string b)
+    {
+        Func<string, double> bright = hex =>
+        {
+            var c = System.Drawing.ColorTranslator.FromHtml(Palette.Pick(hex));
+            Func<byte, double> f = v => { double x = v / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(c.R) + 0.7152 * f(c.G) + 0.0722 * f(c.B);
+        };
+        double p = bright(a), q = bright(b);
+        return (Math.Max(p, q) + 0.05) / (Math.Min(p, q) + 0.05);
+    }
+
     static void Other()
     {
         Is("redact", Sampler.Redact("on GAMING-PC, C:\\Users\\sam\\x, samsung", "gaming-pc", "sam"), "on (hidden), C:\\Users\\(hidden)\\x, samsung");
-        Is("newer", Updates.IsNewer("v3.1.0", "3.0.0"), true); Is("same", Updates.IsNewer("v3.0.0", "3.0.0"), false); Is("first version", Updates.Version, "1.0"); Is("1.0 is current", Updates.Compare("{\"tag_name\":\"v1.0\"}", "1.0").Text, "You have the newest version, 1.0.");
+        Is("newer", Updates.IsNewer("v3.1.0", "3.0.0"), true); Is("same", Updates.IsNewer("v3.0.0", "3.0.0"), false); Is("first version", Updates.Version, "1.1"); Is("1.0 is current", Updates.Compare("{\"tag_name\":\"v1.0\"}", "1.0").Text, "You have the newest version, 1.0.");
         var next = Updates.Compare("{\"tag_name\":\"v1.1\"}", "1.0"); Is("1.1 file", next.FileName, "Never60Hz-Setup-1.1.exe"); Is("1.1 text", next.Text, "Version 1.1 is available. You have 1.0.");
         Is("1.0.1 file", Updates.Compare("{\"tag_name\":\"v1.0.1\"}", "1.0").FileName, "Never60Hz-Setup-1.0.1.exe"); Is("other tag form isn't installed", Updates.Compare("{\"tag_name\":\"v1.1.0\"}", "1.0").CanInstall, false);
         Is("junk", Updates.IsNewer("latest", "3.0.0"), false);

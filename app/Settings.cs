@@ -136,6 +136,7 @@ namespace PCMonitor
         public string Key { get; set; }
         public string Name { get; set; }
         public string Connector { get; set; }
+        public bool MotherboardOk { get; set; }   // the person confirmed they want it plugged into the motherboard
     }
 
     public class Settings
@@ -147,6 +148,7 @@ namespace PCMonitor
         public double? Left { get; set; }
         public double? Top { get; set; }
         public string Hotkey { get; set; } = PCMonitor.Hotkey.Default;      // shows or hides the window, empty for none
+        public string Theme { get; set; } = Palette.Dark;      // Dark, Light, or Windows to match the PC
 
         [System.Web.Script.Serialization.ScriptIgnore]
         public Profile Current { get { return Profiles.FirstOrDefault(p => p.Name == Active) ?? Profiles[0]; } }
@@ -158,6 +160,7 @@ namespace PCMonitor
             foreach (var p in Profiles) p.Repair();
             System.Windows.Input.ModifierKeys modifiers; System.Windows.Input.Key key;
             if (!PCMonitor.Hotkey.Parse(Hotkey, out modifiers, out key)) Hotkey = "";
+            if (Theme != Palette.Light && Theme != Palette.Windows) Theme = Palette.Dark;
             Displays = (Displays ?? new List<KnownDisplay>()).Where(d => d != null && !string.IsNullOrEmpty(d.Key)).ToList();
             Active = Current.Name;
         }
@@ -188,6 +191,9 @@ namespace PCMonitor
                     changed = true;
                 }
                 else if (k.Name != d.Name || k.Connector != d.Connector) { k.Name = d.Name; k.Connector = d.Connector; changed = true; }
+                // On the graphics card now, so ask again if it ever goes back.
+                if (d.Motherboard == false)
+                    foreach (var x in Displays.Where(x => x.Key == d.Key && x.MotherboardOk)) { x.MotherboardOk = false; changed = true; }
             }
             return changed;
         }

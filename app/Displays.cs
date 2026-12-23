@@ -77,6 +77,8 @@ namespace PCMonitor
             return "Connected";
         }
 
+        public static string AdapterId(uint low, int high) { return low + ":" + high; }
+
         static HEADER Head<T>(uint type, LUID adapter, uint id) { return new HEADER { type = type, size = (uint)Marshal.SizeOf(typeof(T)), adapterId = adapter, id = id }; }
 
         public static List<DisplayReading> Read()
@@ -100,7 +102,7 @@ namespace PCMonitor
             {
                 var p = paths[i];
                 if (p.target.targetAvailable == 0) continue;
-                string target = p.target.adapterId.Low + ":" + p.target.adapterId.High + ":" + p.target.id;
+                string adapter = AdapterId(p.target.adapterId.Low, p.target.adapterId.High), target = adapter + ":" + p.target.id;
                 bool active = (p.flags & PATH_ACTIVE) != 0;
                 DisplayReading d;
                 if (byTarget.TryGetValue(target, out d)) { if (d.Active || !active) continue; }
@@ -112,7 +114,7 @@ namespace PCMonitor
                     {
                         Key = named && !string.IsNullOrEmpty(n.devicePath) ? n.devicePath : "display:" + p.target.id,
                         Name = named ? (n.friendlyName ?? "").Trim() : "",
-                        Connector = Connector(p.target.outputTechnology)
+                        Connector = Connector(p.target.outputTechnology), Adapter = adapter
                     };
                     byTarget[target] = d; list.Add(d);
                 }

@@ -18,6 +18,7 @@ namespace PCMonitor
         {
             public string key { get; set; } public string name { get; set; } public string kind { get; set; } public string connection { get; set; }
             public int? percent { get; set; } public bool charging { get; set; } public string status { get; set; } public string readAt { get; set; } public string diagnostic { get; set; }
+            public int? left { get; set; } public int? right { get; set; } public bool leftCharging { get; set; } public bool rightCharging { get; set; }   // AirPods only
         }
 
         const int PollSeconds = 30, StaleSeconds = 120;
@@ -94,6 +95,8 @@ namespace PCMonitor
             }
         }
 
+        static int? Level(int? percent) { return percent >= 0 && percent <= 100 ? percent : null; }
+
         public static List<DeviceReading> Parse(string json)
         {
             var line = new JavaScriptSerializer().Deserialize<Line>(json);
@@ -107,7 +110,8 @@ namespace PCMonitor
                 list.Add(new DeviceReading
                 {
                     Key = "device:" + d.key, Name = d.name.Trim(), Kind = d.kind, Connection = d.connection, Status = d.status, Charging = d.charging, Diagnostic = d.diagnostic,
-                    Percent = d.percent >= 0 && d.percent <= 100 ? d.percent : null, ReadAt = timed ? t : (DateTime?)null
+                    Percent = Level(d.percent), Pods = Level(d.left).HasValue || Level(d.right).HasValue, Left = Level(d.left), Right = Level(d.right), LeftCharging = d.leftCharging, RightCharging = d.rightCharging,
+                    ReadAt = timed ? t : (DateTime?)null
                 });
             }
             return list;

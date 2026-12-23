@@ -93,6 +93,22 @@ void Tracker::Forget(const std::wstring& prefix) {
         it = it->first.rfind(prefix, 0) == 0 ? known_.erase(it) : std::next(it);
 }
 
+void SetPods(Reading& r, const std::vector<std::pair<int, bool>>& b, time_t readAt) {
+    r.status = Status::Ok;
+    r.charging = true;
+    for (const auto& x : b) {
+        if (x.first < 0) continue;
+        r.percent = r.percent < 0 ? x.first : std::min(r.percent, x.first);
+        r.charging &= x.second;
+    }
+    if (r.percent < 0) { r.charging = false; return; }  // shown as N/A
+    r.readAt = readAt;
+    if (b.size() < 2) return;
+    r.pods = true;
+    r.left = b[0].first; r.leftCharging = b[0].second;
+    r.right = b[1].first; r.rightCharging = b[1].second;
+}
+
 std::string Utf8(const std::wstring& w) {
     std::string o;
     for (size_t i = 0; i < w.size(); i++) {
@@ -146,6 +162,14 @@ std::string ToJson(const std::vector<Reading>& devices, const std::vector<std::w
         o += ",\"connection\":\"" + std::string(conn[(int)r.conn]) + "\"";
         o += ",\"percent\":" + (r.percent < 0 ? std::string("null") : std::to_string(r.percent));
         o += std::string(",\"charging\":") + (r.charging ? "true" : "false");
+        if (r.pods) {
+            for (bool left : { true, false }) {
+                const int pct = left ? r.left : r.right;
+                const std::string side = left ? "left" : "right";
+                o += ",\"" + side + "\":" + (pct < 0 ? std::string("null") : std::to_string(pct));
+                o += ",\"" + side + "Charging\":" + ((left ? r.leftCharging : r.rightCharging) ? "true" : "false");
+            }
+        }
         o += ",\"status\":\"" + std::string(status[(int)r.status]) + "\"";
         o += ",\"readAt\":" + Iso(r.readAt);
         o += ",\"diagnostic\":" + Quote(r.diagnostic) + "}";

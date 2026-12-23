@@ -9,16 +9,16 @@ namespace PCMonitor
     {
         readonly Random rnd = new Random(7);
         readonly DateTime start = DateTime.UtcNow;
-        public bool Frozen;
+        public bool Frozen, NoFans, WrongPort;
 
         public Snapshot Latest
         {
             get
             {
                 double t = (DateTime.UtcNow - start).TotalSeconds;
-                var s = new Snapshot { Time = Frozen ? start.AddMinutes(-5) : DateTime.UtcNow, DisplaysOk = true };
+                var s = new Snapshot { Time = Frozen ? start.AddMinutes(-5) : DateTime.UtcNow, DisplaysOk = true, Sensors = State };
                 s.Displays.Add(new DisplayReading { Key = "d1", Name = "Main monitor", Connector = "DisplayPort", Active = true, Primary = true, Hz = 165, MaxHz = 165, Width = 2560, Height = 1440, Choices = { 165, 120, 60 }, Hdr = true, Gsync = true });
-                s.Displays.Add(new DisplayReading { Key = "d2", Name = "Second monitor", Connector = "HDMI", Active = true, Hz = 60, MaxHz = 100, Width = 1920, Height = 1080, Choices = { 100, 75, 60 } });
+                s.Displays.Add(new DisplayReading { Key = "d2", Name = "Second monitor", Connector = "HDMI", Active = true, Hz = WrongPort ? 100 : 60, MaxHz = 100, Width = 1920, Height = 1080, Choices = { 100, 75, 60 }, Motherboard = WrongPort });
                 s.Displays.Add(new DisplayReading { Key = "d3", Name = "Living room TV", Connector = "HDMI" });
                 s.Chips.Add(new ChipReading { Key = "g1", Name = "NVIDIA GeForce RTX 3070", IsGpu = true, Temp = 61 + 2 * Math.Sin(t / 7), Load = 74 + 6 * Math.Sin(t / 3), Max = 90 });
                 s.Chips.Add(new ChipReading { Key = "g2", Name = "Intel(R) UHD Graphics 770", IsGpu = true, Temp = 44, Load = 3, Max = 90 });
@@ -31,6 +31,7 @@ namespace PCMonitor
                 {
                     s.Chips[2].Temp = null; s.Ram.Temp = null; s.Ram.TempOn = false; s.Fans.RemoveAll(f => f.ChipKey == null);
                 }
+                if (NoFans) s.Fans.Clear();
                 return s;
             }
         }
@@ -54,7 +55,8 @@ namespace PCMonitor
                     new DeviceReading { Key = "m1", Name = "Example wireless mouse", Kind = "mouse", Connection = "wireless", Percent = 38, Status = "ok" },
                     new DeviceReading { Key = "h1", Name = "Example headset", Kind = "headset", Connection = "wireless", Percent = 81, Status = "asleep", ReadAt = DateTime.UtcNow.AddHours(-1) },
                     new DeviceReading { Key = "m2", Name = "Example wired mouse", Kind = "mouse", Connection = "wired", Status = "not_applicable" },
-                    new DeviceReading { Key = "h2", Name = "Another headset", Kind = "headset", Connection = "wireless", Status = "unsupported" }
+                    new DeviceReading { Key = "h2", Name = "Another headset", Kind = "headset", Connection = "wireless", Status = "unsupported" },
+                    new DeviceReading { Key = "h3", Name = "Example AirPods", Kind = "headset", Connection = "bluetooth", Status = "ok", Pods = true, Percent = 80, Left = 90, Right = 80 }
                 };
             }
         }

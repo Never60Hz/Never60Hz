@@ -3,7 +3,7 @@ CXX      := x86_64-w64-mingw32-g++-win32
 CXXFLAGS := -std=c++17 -O2 -Wall -Wno-missing-field-initializers -municode -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 \
             -DUNICODE -D_UNICODE -ffunction-sections -fdata-sections
 LDFLAGS  := -municode -static -s -Wl,--gc-sections,--dynamicbase,--nxcompat,--high-entropy-va,--no-insert-timestamp
-LIBS     := -lhid -lsetupapi -lcfgmgr32 -lole32 -loleaut32 -lwinhttp -luuid
+LIBS     := -lhid -lsetupapi -lcfgmgr32 -lole32 -loleaut32 -lwinhttp -luuid -lruntimeobject
 SRC      := $(sort $(wildcard src/*.cpp src/upstream/*.cpp src/upstream/drivers/*.cpp))
 OBJ      := $(SRC:%.cpp=build/%.o)
 

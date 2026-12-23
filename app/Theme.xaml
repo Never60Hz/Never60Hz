@@ -66,7 +66,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <ContentPresenter VerticalAlignment="Center" Margin="0,0,16,0"/>
               <Border x:Name="Track" Grid.Column="1" Width="32" Height="18" CornerRadius="9" Background="#353B49" VerticalAlignment="Center">
-                <Ellipse x:Name="Knob" Width="12" Height="12" Fill="#AEB5C4" HorizontalAlignment="Left" Margin="3,0,3,0"/>
+                <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource Knob}" HorizontalAlignment="Left" Margin="3,0,3,0"/>
               </Border>
             </Grid>
           </Border>
@@ -76,8 +76,8 @@
               <Setter TargetName="Knob" Property="Fill" Value="#FFFFFF"/>
               <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
             </Trigger>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#20242E"/></Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="Background" Value="#20242E"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SwitchHover}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SwitchHover}"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Row" Property="Opacity" Value="0.45"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

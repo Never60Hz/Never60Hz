@@ -1,6 +1,1 @@
-- {NAME} only shows you what's going on. It never changes your PC's settings.
-- Only download it from {PAGE}. Windows may say it "protected your PC" or warn about an "unknown publisher", because the app isn't signed with a paid certificate.
-- Processor temperature, memory temperature and case fan speeds need a free driver called PawnIO. It's optional: the installer leaves it out unless you tick the box, and everything else works without it. If you add it, the app asks whether to show those readings each time you open it.
-- To notice when your internet drops, it pings 1.1.1.1 every 5 seconds, and 8.8.8.8 and your router if that fails. It contacts GitHub only when you ask for an update. Nothing else is sent.
-- It starts with Windows as a small window unless you untick that box. You can change this later in the settings.
-- It works on 64-bit Intel or AMD PCs with Windows 11, or Windows 10 with .NET Framework 4.8.
+Windows may say it doesn't recognize {NAME}, because it isn't signed yet. If a warning names a virus, don't install it. [Which warnings are normal?](https://{PAGE}/blob/main/docs/help.md#warnings-you-may-see)

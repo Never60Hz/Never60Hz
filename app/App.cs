@@ -58,10 +58,12 @@ namespace PCMonitor
                 if (a.StartsWith("scale=")) p.Scale = double.Parse(a.Substring(6), System.Globalization.CultureInfo.InvariantCulture);
                 if (a == "fans") p.ShowFans = true;
                 if (a == "f") p.Fahrenheit = true;
+                if (a == "light") s.Theme = Palette.Light;
+                if (a == "windows") s.Theme = Palette.Windows;
             }
             s.Left = s.Top = 20;
             bool asking = args.Contains("ask") || args.Contains("button");
-            ShowWindow(s, new DemoSource { Frozen = args.Contains("frozen"), State = asking ? SensorState.Off : SensorState.On }, args.Contains("button"), null, null);
+            ShowWindow(s, new DemoSource { Frozen = args.Contains("frozen"), NoFans = args.Contains("nofans"), WrongPort = args.Contains("wrongport"), State = args.Contains("nodriver") ? SensorState.Unavailable : asking ? SensorState.Off : SensorState.On }, args.Contains("button"), null, null);
             return 0;
         }
 

@@ -12,11 +12,13 @@ A small read-only window for refresh rates, temperatures, RAM, network and batte
 |---|---|
 | `--startup` | opens in the compact view, with a "Turn on temperatures" button in place of the question |
 | `--quit` | closes a running copy and waits for it |
-| `--demo` | made-up readings. Add `compact`, `confirmed`, `fans`, `frozen`, `ask`, `button` or `scale=1.5` |
+| `--demo` | made-up readings. Add `compact`, `confirmed`, `fans`, `nofans`, `nodriver`, `wrongport`, `frozen`, `ask`, `button`, `light`, `windows` (match Windows) or `scale=1.5` |
 
-`NetHistory.cs` keeps the last 30 seconds of network speed for `NetGraph.cs` to draw. `RowBuilder.cs` holds every rule about what a row says and which color it gets. `Hardware.cs`, `Displays.cs`, `Memory.cs`, `Network.cs` and `BatteryClient.cs` read the PC. Settings are in `%APPDATA%\Never60Hz`.
+`NetHistory.cs` keeps the last 30 seconds of network speed for `NetGraph.cs` to draw. `RowBuilder.cs` holds every rule about what a row says and which color it gets. `Hardware.cs`, `Displays.cs`, `Ports.cs`, `Memory.cs`, `Network.cs` and `BatteryClient.cs` read the PC. Settings are in `%APPDATA%\Never60Hz`.
 
 `Hotkey.cs` asks Windows for one key combination that shows or hides the window (RegisterHotKey, not a keyboard hook, so the app never sees other keys). Ctrl + Alt + H at first, and people can change or remove it in Settings.
+
+`Palette.cs` has the light colors. Everything else names a color by its dark value, in code through `Ui.Hex`, `Ui.Label` or `Ui.Paint` and in XAML as plain `"#7D8699"`, and gets the right one for the theme. A color that is new to the app needs one line in `Palette.cs`.
 
 ## Admin rights
 

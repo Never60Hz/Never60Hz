@@ -1,4 +1,4 @@
-// The tray icon: colored by the worst status, with a card of readings when pointed at.
+// The tray icon: the red N60 circle, with a yellow dot when something is wrong, and a card of readings when pointed at.
 using System;
 using System.Drawing;
 using System.Linq;
@@ -16,6 +16,8 @@ namespace PCMonitor
         readonly MainWindow main;
         readonly Forms.NotifyIcon icon;
         readonly DispatcherTimer watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        readonly DispatcherTimer flash = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        readonly Icon plain = Load("tray-n60.ico"), dotted = Load("tray-n60-warning.ico");
         string color;
         System.Drawing.Point lastSeen;
         int away;
@@ -24,15 +26,16 @@ namespace PCMonitor
         public Tray(MainWindow main)
         {
             this.main = main;
-            var menu = new Forms.ContextMenuStrip { Renderer = new Forms.ToolStripProfessionalRenderer(new Dark()) { RoundedEdges = false }, ShowImageMargin = false, ForeColor = Color.FromArgb(0xDD, 0xE1, 0xE8), Font = new Font("Segoe UI", 9.5f) };
+            var menu = new Forms.ContextMenuStrip { Renderer = new Forms.ToolStripProfessionalRenderer(new MenuColors()) { RoundedEdges = false }, ShowImageMargin = false, Font = new Font("Segoe UI", 9.5f) };
             menu.Items.Add("Open", null, (s, e) => main.BringBack());
             menu.Items.Add("Settings", null, (s, e) => { main.BringBack(); main.Dispatcher.BeginInvoke(new Action(main.OpenSettings)); });
             menu.Items.Add("Exit", null, (s, e) => main.Close());
-            menu.Opening += (s, e) => HideCard();
+            menu.Opening += (s, e) => { HideCard(); foreach (Forms.ToolStripItem i in menu.Items) i.ForeColor = MenuColors.Of("#DDE1E8"); };
             icon = new Forms.NotifyIcon { ContextMenuStrip = menu };
             icon.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) { HideCard(); main.BringBack(); } };
             icon.MouseMove += (s, e) => Hover();
             watch.Tick += (s, e) => Watch();
+            flash.Tick += (s, e) => icon.Icon = icon.Icon == dotted ? plain : dotted;
             main.StatusChanged += Recolor;
             Recolor();
             icon.Visible = true;
@@ -42,14 +45,13 @@ namespace PCMonitor
         {
             if (color == main.StatusColor) return;
             color = main.StatusColor;
-            var old = icon.Icon;
-            icon.Icon = Draw(color);
-            if (old != null) old.Dispose();
+            icon.Icon = color == "yellow" || color == "flashing" ? dotted : plain;      // "grey", no fresh readings, has no dot either
+            flash.IsEnabled = color == "flashing";
         }
 
-        static Icon Draw(string status)
+        static Icon Load(string name)
         {
-            using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(status == "red" ? "tray-red.ico" : status == "green" ? "app.ico" : "tray-grey.ico"))
+            using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
                 return new Icon(s, Forms.SystemInformation.SmallIconSize);      // each size is its own drawing
         }
 
@@ -76,11 +78,14 @@ namespace PCMonitor
             if (card != null) { card.Close(); card = null; }
         }
 
-        public void Dispose() { HideCard(); icon.Visible = false; icon.Dispose(); }
+        public void Dispose() { HideCard(); flash.Stop(); icon.Visible = false; icon.Dispose(); plain.Dispose(); dotted.Dispose(); }
 
-        class Dark : Forms.ProfessionalColorTable
+        class MenuColors : Forms.ProfessionalColorTable
         {
-            static readonly Color Back = Color.FromArgb(0x1A, 0x1E, 0x27), Over = Color.FromArgb(0x27, 0x2C, 0x38), Edge = Color.FromArgb(0x2C, 0x31, 0x3D);
+            public static Color Of(string hex) { return ColorTranslator.FromHtml(Palette.Pick(hex)); }
+            static Color Back { get { return Of("#1A1E27"); } }
+            static Color Over { get { return Of("#272C38"); } }
+            static Color Edge { get { return Of("#2C313D"); } }
             public override Color ToolStripDropDownBackground { get { return Back; } }
             public override Color MenuBorder { get { return Edge; } }
             public override Color MenuItemBorder { get { return Over; } }
@@ -107,7 +112,7 @@ namespace PCMonitor
             Content = new Border
             {
                 Width = 286, Margin = new Thickness(12), Padding = new Thickness(14, 8, 14, 8), CornerRadius = new CornerRadius(12), Background = Ui.Hex("#181B22"), BorderBrush = Ui.Hex("#2C313D"), BorderThickness = new Thickness(1),
-                Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 2, Opacity = 0.5 }, Child = rows
+                Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 2, Opacity = Ui.Shadow(0.5) }, Child = rows
             };
             Fill();
             Loaded += (s, e) => PlaceNear(); SizeChanged += (s, e) => { if (IsLoaded) PlaceNear(); };
@@ -127,6 +132,7 @@ namespace PCMonitor
                     group = r.Group;
                     rows.Children.Add((views[r.Key] = new RowView(true)).Root);
                 }
+                if (list.Count > 0 && main.StatusColor == "grey") rows.Children.Insert(0, Ui.Label("No fresh readings", 12, "#7D8699"));
                 if (list.Count == 0) rows.Children.Add(Ui.Label("Nothing to show yet", 12, "#7D8699"));
             }
             foreach (var r in list) views[r.Key].Fill(r);

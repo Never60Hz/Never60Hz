@@ -19,12 +19,13 @@ namespace PCMonitor
         {
             var p = s.Current;
             var rows = new List<Row>();
-            foreach (var d in snap.Displays.OrderByDescending(d => d.Primary).ThenByDescending(d => d.Active)) rows.Add(Display(d, p));
+            foreach (var d in snap.Displays.OrderByDescending(d => d.Primary).ThenByDescending(d => d.Active)) rows.Add(Display(d, p, WrongPort(d, s)));
             if (snap.DisplaysOk)
                 foreach (var k in s.Displays.Where(k => snap.Displays.All(d => d.Key != k.Key)))
                     rows.Add(Display(new DisplayReading { Key = k.Key, Name = k.Name, Connector = k.Connector }, p));
             foreach (var c in snap.Chips.OrderByDescending(c => c.IsGpu)) rows.Add(Chip(c, p));
             foreach (var f in snap.Fans) rows.Add(Fan(f, snap, p));
+            if (snap.Fans.Count == 0 && p.ShowFans) rows.Add(NoFans(snap.Sensors));
             if (snap.Ram != null) rows.Add(Ram(snap.Ram, p));
             if (net != null) rows.Add(Net(net, p));
             foreach (var d in devices.OrderByDescending(d => d.Kind == "mouse"))
@@ -84,6 +85,24 @@ namespace PCMonitor
             return d.Active && TargetHz(d, m) > 0 && !p.MuteDisplays && (m == null || (!m.Confirmed && !m.InfoOnly));
         }
 
+        public const string PortWarning = "Plugged into motherboard, NOT A GRAPHICS CARD";
+
+        public static bool WrongPort(DisplayReading d, Settings s)
+        {
+            return d.Active && d.Motherboard == true && !s.Displays.Any(k => k.Key == d.Key && k.MotherboardOk);
+        }
+
+        static Row Display(DisplayReading d, Profile p, bool wrongPort)
+        {
+            var r = Display(d, p);
+            if (!wrongPort) return r;
+            r.Warning = PortWarning;
+            if (r.Color != "red") r.Color = "yellow";
+            // One question at a time: the expected settings can wait until the cable is sorted out.
+            r.Pulse = false; r.Link = null;
+            return r;
+        }
+
         static Row Display(DisplayReading d, Profile p)
         {
             MonitorPref m;
@@ -139,17 +158,25 @@ namespace PCMonitor
             return p.TempLimits.TryGetValue(c.Key, out t) ? t : AutoLimits(c);
         }
 
-        // Red on the tray icon has three causes: a display under its expected refresh rate, no internet, or a chip that is too hot.
-        // Everything else stays green there. Hidden rows don't count.
+        // The dot on the tray icon. "flashing": a chip is too hot, which wins over the rest. "yellow", a solid dot: something needs attention,
+        // which is a display under its expected refresh rate or no internet. "green": no dot. Hidden rows don't count.
         public static string TrayColor(Snapshot snap, NetReading net, Profile p)
         {
+            if (snap.Chips.Any(c => !p.Hidden.Contains(c.Key) && c.Temp >= Limits(c, p)[2])) return "flashing";
             foreach (var d in snap.Displays.Where(d => d.Active && !p.Hidden.Contains(d.Key)))
             {
                 MonitorPref m; p.Monitors.TryGetValue(d.Key, out m);
-                if ((m == null || !m.InfoOnly) && d.Hz > 0 && d.Hz < TargetHz(d, m) - HzTolerance) return "red";
+                if ((m == null || !m.InfoOnly) && d.Hz > 0 && d.Hz < TargetHz(d, m) - HzTolerance) return "yellow";
             }
-            if (net != null && net.Offline && !p.Hidden.Contains("net")) return "red";
-            return snap.Chips.Any(c => !p.Hidden.Contains(c.Key) && c.Temp >= Limits(c, p)[2]) ? "red" : "green";
+            if (net != null && net.Offline && !p.Hidden.Contains("net")) return "yellow";
+            return "green";
+        }
+
+        // A monitor in the wrong port makes an otherwise quiet tray icon yellow until it is moved or confirmed.
+        public static string TrayColor(Snapshot snap, NetReading net, Settings s)
+        {
+            string color = TrayColor(snap, net, s.Current);
+            return color == "green" && snap.Displays.Any(d => WrongPort(d, s) && !s.Current.Hidden.Contains(d.Key)) ? "yellow" : color;
         }
 
         static Row Chip(ChipReading c, Profile p)
@@ -184,6 +211,17 @@ namespace PCMonitor
             if (f.Rpm > 0) { r.Color = "green"; r.Value = Math.Round(f.Rpm).ToString("0", Inv) + " RPM"; }
             else if (f.Stopped && warm) { r.Color = "red"; r.Value = "Stopped"; r.Detail = "while warm"; }
             else { r.Value = "Resting"; }
+            return r;
+        }
+
+        // Stands in for the fans when there are none to list. Case fans are only unsupported once they have been looked for.
+        static Row NoFans(SensorState sensors)
+        {
+            var r = new Row { Kind = RowKind.Fan, Key = "fans", Group = Fans, Name = "Fans", Detail = "fan speed" };
+            if (sensors == SensorState.On) { r.Value = "Unsupported"; r.Tip = "No fan speeds were found on this computer."; }
+            else if (sensors == SensorState.Starting) r.Value = "Checking";
+            else if (sensors == SensorState.Off) { r.Value = "Needs permission"; r.Tip = "Case fans can only be read with admin rights. Click to turn them on."; }
+            else { r.Value = "Needs driver"; r.Tip = "To read case fans, run the installer again and tick the PawnIO driver."; }
             return r;
         }
 
@@ -270,12 +308,27 @@ namespace PCMonitor
                 r.Value = d.Status == "asleep" ? "Asleep" : "Unsupported"; r.Detail = d.Status == "asleep" ? "no reading yet" : "battery";
                 return r;
             }
+            if (d.Pods) return Pods(r, d, p);
             int pct = d.Percent.Value;
             r.Value = pct + "%";
-            r.Color = pct <= p.BatteryRed ? "red" : pct <= p.BatteryYellow ? "yellow" : "green";
-            if (d.Charging && r.Color != "green") r.Color = "green";
+            r.Color = d.Charging ? "green" : BatteryColor(pct, p);
             r.Detail = d.Status == "asleep" ? "asleep" : d.Charging ? "charging" : "battery";
             if (d.Status == "asleep" && d.ReadAt.HasValue) r.Tip = "Last read " + Clock(d.ReadAt.Value.ToLocalTime());
+            return r;
+        }
+
+        static string BatteryColor(int pct, Profile p) { return pct <= p.BatteryRed ? "red" : pct <= p.BatteryYellow ? "yellow" : "green"; }
+
+        // Both AirPods in one row. The color is for the lowest one that isn't charging.
+        static Row Pods(Row r, DeviceReading d, Profile p)
+        {
+            string left = "L " + (d.Left.HasValue ? d.Left + "%" : "N/A"), right = "R " + (d.Right.HasValue ? d.Right + "%" : "N/A");
+            r.Value = left + Dot + right;
+            r.CompactValue = left + "  " + right;   // the compact row greys out what follows a dot
+            var draining = new[] { d.LeftCharging ? null : d.Left, d.RightCharging ? null : d.Right }.Where(x => x.HasValue).ToList();
+            r.Color = draining.Count == 0 ? "green" : BatteryColor(draining.Min().Value, p);
+            bool l = d.Left.HasValue && d.LeftCharging, rt = d.Right.HasValue && d.RightCharging;
+            r.Detail = d.Charging ? "charging" : l ? "left charging" : rt ? "right charging" : "battery";
             return r;
         }
 

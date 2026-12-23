@@ -9,7 +9,7 @@
 - The PawnIO box starts unticked. If someone ticks it, PawnIO's own installer opens in plain view.
 - PawnIO: the official 2.2.0 installer, checked by SHA-256. Its own text says it "can be redistributed unmodified". The driver is GPL-2.0-or-later, so its licence and source are in `licenses/`. An existing PawnIO is left alone, and it stays after uninstall.
 - Exit codes: 0 done, 1 cancelled, 2 app still running or files locked, 3 unsupported Windows or .NET.
-- Pictures: `side/make.sh` redraws the side picture and `side/icon.py ../app` redraws the icons.
+- Pictures: `side/make.sh` redraws the side picture (welcome and finish pages) and the corner logo (all other pages), one of each per display scale. The logo and the icons come from `../app/art`.
 
 ## Before you install
 

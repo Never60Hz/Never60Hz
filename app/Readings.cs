@@ -6,13 +6,14 @@ namespace PCMonitor
 {
     public class DisplayReading
     {
-        public string Key, Name, Connector, GdiName;
+        public string Key, Name, Connector, GdiName, Adapter;
         public bool Active, Primary;
         public double Hz, MaxHz;                 // MaxHz is for the resolution in use
         public int Width, Height, X, Y;
         public List<int> Choices = new List<int>();   // refresh rates offered at this resolution
         public bool? Hdr;                        // null = the display has no HDR or it can't be read
         public bool? Gsync;                      // null = can't be read (no NVIDIA card, or not a G-Sync display)
+        public bool? Motherboard;                // plugged into the motherboard on a PC with a graphics card, null = can't tell
     }
 
     public class ChipReading
@@ -55,6 +56,9 @@ namespace PCMonitor
     {
         public string Key, Name, Kind, Connection, Status, Diagnostic;
         public int? Percent;
+        public bool Pods;                        // AirPods: a level for each side, Percent is the lower one
+        public int? Left, Right;
+        public bool LeftCharging, RightCharging;
         public bool Charging;
         public DateTime? ReadAt;
     }
@@ -67,6 +71,7 @@ namespace PCMonitor
         public List<ChipReading> Chips = new List<ChipReading>();
         public List<FanReading> Fans = new List<FanReading>();
         public RamReading Ram;
+        public SensorState Sensors;              // whether case fans could be read for this snapshot
         public string Diagnostics = "";
     }
 
@@ -83,6 +88,7 @@ namespace PCMonitor
         public double Bar = -1;
         public string BarLabel;
         public string Tip;
+        public string Warning;                   // yellow line of its own under the row, with Confirm
         public double[] Down, Up;                // the network graph, or null for none
     }
 }

@@ -7,8 +7,8 @@ namespace PCMonitor
     public class NetGraph : FrameworkElement
     {
         public const string DownColor = "#6E8BF5", UpColor = "#D58CF0";
-        static readonly Pen DownPen = Line(DownColor, 1.5), UpPen = Line(UpColor, 1.5), Grid = Line("#232833", 1), Edge = Line("#2E3440", 1);
-        static readonly Brush Back = Ui.Hex("#12151B"), Fill = Ui.Hex("#406E8BF5");
+        readonly Pen DownPen = Line(DownColor, 1.5), UpPen = Line(UpColor, 1.5), Grid = Line("#232833", 1), Edge = Line("#2E3440", 1);
+        readonly Brush Back = Ui.Hex("#12151B"), Fill = Ui.Hex("#406E8BF5");      // rows are made again when the theme changes
         double[] down = { }, up = { };
         double top = 1;
 

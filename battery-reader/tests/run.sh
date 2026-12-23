@@ -11,7 +11,7 @@ W="env -i PATH=$PATH HOME=$HOME WINEDEBUG=-all WINEPREFIX=$PWD/build/wine wine"
 [ -d build/wine/drive_c ] || $W wineboot -i >/dev/null 2>&1
 one() { # name, sources...
     n=$1; shift
-    if $CXX $F "$@" -o $O/$n.exe -lhid -lsetupapi -lcfgmgr32 -lole32 -lwinhttp -luuid >$O/$n.log 2>&1 && timeout 60 $W $O/$n.exe >>$O/$n.log 2>&1
+    if $CXX $F "$@" -o $O/$n.exe -lhid -lsetupapi -lcfgmgr32 -lole32 -lwinhttp -luuid -lruntimeobject >$O/$n.log 2>&1 && timeout 60 $W $O/$n.exe >>$O/$n.log 2>&1
     then echo "pass  $n"; else echo "FAIL  $n"; tail -5 $O/$n.log; fi
 }
 up() { t=$1; shift; s=""; for d in "$@"; do s="$s $D/$d.cpp"; done; one "$t" tests/upstream/${t}_test.cpp $s; }
@@ -23,7 +23,7 @@ one_line='{"v":1,"devices":[],"notes":[]}'
 say() { if [ "$1" = 0 ]; then echo "pass  $2"; else echo "FAIL  $2"; fi; }
 $W $E --once 2>$O/exe.log | tr -d '\r' >$O/once.txt; [ "$(cat $O/once.txt)" = "$one_line" ]; say $? "exe --once"
 $W $E --bad >/dev/null 2>&1; [ $? = 2 ]; say $? "exe usage"
-$CXX $F -municode $(ls src/*.cpp $D/*.cpp) tests/fake_hid.cpp tests/helpers.cpp -o $O/sim.exe -lhid -lsetupapi -lcfgmgr32 -lole32 -lwinhttp -luuid >$O/sim.log 2>&1 &
+$CXX $F -municode $(ls src/*.cpp $D/*.cpp) tests/fake_hid.cpp tests/helpers.cpp -o $O/sim.exe -lhid -lsetupapi -lcfgmgr32 -lole32 -lwinhttp -luuid -lruntimeobject >$O/sim.log 2>&1 &
 S=$!
 s=$(date +%s); sleep 8 | timeout 40 $W $E --watch 5 >$O/watch.txt 2>/dev/null; d=$(($(date +%s) - s))
 [ "$(grep -c devices $O/watch.txt)" -ge 2 ] && [ $d -lt 20 ]; say $? "exe --watch stops when stdin closes (closed at 8 s, ended at $d s)"
@@ -35,6 +35,7 @@ program >$O/program.txt 2>&1 &
 P=$!
 (
 one tracker tests/tracker_test.cpp src/tracker.cpp &
+one airpods tests/airpods_test.cpp src/airpods.cpp src/tracker.cpp &
 one judge tests/judge_test.cpp src/judge.cpp src/winprops.cpp src/upstream/hid.cpp &
 one logitech tests/logitech_test.cpp $D/logitech.cpp tests/helpers.cpp &
 (python3 -I tests/fake_ghub.py >/dev/null 2>$O/server.log & sleep 1; one ghub tests/ghub_test.cpp src/ghub.cpp) &

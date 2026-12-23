@@ -37,7 +37,7 @@ namespace PCMonitor
         public Snapshot Latest { get { return latest; } }
         public NetReading Net { get { return net.Latest; } }
         public SensorState Sensors { get { return sensors.State; } }
-        public void StartSensors() { sensors.Start(); }
+        public void StartSensors() { sensors.Start(); wake.Set(); }
         public List<DeviceReading> Devices { get { return battery.Latest; } }
 
         public string Diagnostics
@@ -85,7 +85,7 @@ namespace PCMonitor
         {
             using (var hardware = new HardwareReader())
             {
-                var memory = new MemoryReader();
+                var memory = new MemoryReader(); var ports = new PortReader();
                 while (running)
                 {
                     var snap = new Snapshot(); var log = new StringBuilder();
@@ -99,9 +99,15 @@ namespace PCMonitor
                             log.AppendLine("Display: " + d.Name + " [" + d.Connector + "] " + (d.Active ? d.Width + "x" + d.Height + " @ " + d.Hz.ToString("0.00") + " (max " + d.MaxHz + ") HDR=" + Say(d.Hdr) + " G-Sync=" + Say(d.Gsync) : "off") + " " + d.Key);
                         }
                     });
+                    Try("Ports", log, () => ports.Read(snap.Displays, log));
                     Try("Hardware", log, () => hardware.Read(snap, log));
                     Try("Memory", log, () => { snap.Ram = memory.Read(log); });
-                    Try("Temperature reader", log, () => { var extra = sensors.Latest; if (extra != null) extra.AddTo(snap, hardware.Fans); });
+                    Try("Temperature reader", log, () =>
+                    {
+                        snap.Sensors = sensors.State;
+                        var extra = sensors.Latest;
+                        if (extra != null) { snap.Sensors = SensorState.On; extra.AddTo(snap, hardware.Fans); }
+                    });
                     snap.Diagnostics = log.ToString();
                     snap.Time = DateTime.UtcNow;
                     latest = snap;

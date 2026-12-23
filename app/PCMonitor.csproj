@@ -9,7 +9,7 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <AssemblyName>Never60Hz</AssemblyName>
     <RootNamespace>PCMonitor</RootNamespace>
-    <Version>1.0</Version>
+    <Version>1.1</Version>
     <Product>Never60Hz</Product>
     <AssemblyTitle>Never60Hz</AssemblyTitle>
     <Copyright>GPL-3.0-or-later</Copyright>
@@ -45,7 +45,7 @@
     <EmbeddedResource Include="RowFull.xaml" LogicalName="RowFull.xaml" />
     <EmbeddedResource Include="RowMini.xaml" LogicalName="RowMini.xaml" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
-    <EmbeddedResource Include="tray-red.ico" LogicalName="tray-red.ico" />
-    <EmbeddedResource Include="tray-grey.ico" LogicalName="tray-grey.ico" />
+    <EmbeddedResource Include="tray-n60.ico" LogicalName="tray-n60.ico" />
+    <EmbeddedResource Include="tray-n60-warning.ico" LogicalName="tray-n60-warning.ico" />
   </ItemGroup>
 </Project>

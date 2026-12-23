@@ -23,6 +23,9 @@ struct Reading {
     Status status = Status::Unsupported;
     int percent = -1;  // -1 = unknown
     bool charging = false;
+    bool pods = false;     // two earbuds with a level each; `percent` is the lower one
+    int left = -1, right = -1;
+    bool leftCharging = false, rightCharging = false;
     time_t readAt = 0;  // UTC time of the last good reading, 0 = never
     std::wstring diagnostic;
 };
@@ -59,6 +62,9 @@ private:
     };
     std::map<std::wstring, Known> known_;
 };
+
+// A reading from the one or two batteries of AirPods, -1 for a side that isn't known.
+void SetPods(Reading& r, const std::vector<std::pair<int, bool>>& levelAndCharging, time_t readAt);
 
 std::string ToJson(const std::vector<Reading>& devices, const std::vector<std::wstring>& notes);
 std::string Utf8(const std::wstring& w);
